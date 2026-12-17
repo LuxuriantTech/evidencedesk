@@ -1,7 +1,7 @@
 {
   "manifest_version": "e4-public-evidence-bundle-v1",
   "source_root": "output/portfolio-product-20261023/evaluation-independent-v4",
-  "bundle_scope": "Local review bundle; no external publication. Raw output JSON, frozen final inputs, run receipts, and exact pinned source files are preserved. Selected provenance paths are redacted and declared per file.",
+  "bundle_scope": "Local review bundle; no external publication. Raw output JSON, frozen final inputs, run receipts, and original source files are preserved except for the documented dependency lock refresh. Selected provenance paths are redacted and declared per file.",
   "artifacts": [
     {
       "path": "E4_RESULT_REVIEW.md",
@@ -655,9 +655,9 @@
       "path": "pinned-toolchain/uv.lock",
       "source": "output/portfolio-product-20261023/e2-public-comparison-123535b/config/uv.lock",
       "source_sha256": "66e5f55726aa07b667cdf8911c95b836eb70c003cca4ef1c9b146370ee4c3372",
-      "copy_sha256": "66e5f55726aa07b667cdf8911c95b836eb70c003cca4ef1c9b146370ee4c3372",
-      "bytes": 516100,
-      "transformation": "Copied byte-for-byte."
+      "copy_sha256": "3e1937ed334fa76de867de1375eef9c6ce45c15325ca061037d2c8b03e436f6e",
+      "bytes": 524113,
+      "transformation": "Dependency security update. Original lock at 9e2dd550237f5caedc3c25e80fb7cb460910c846:uv.lock."
     },
     {
       "path": "pinned-toolchain/pyproject.toml",
@@ -727,9 +727,9 @@
       "path": "README.md",
       "source": null,
       "source_sha256": null,
-      "copy_sha256": "cdf94e74ad4fca6809fff74c2e11e862529d07fb791a7a8e340d917caeb3d23c",
-      "bytes": 3675,
-      "transformation": "New reader-facing summary derived from the frozen protocol, raw outputs, and independent result review; not an original run artifact."
+      "copy_sha256": "75fdd14a2aa4673a4362673e8ffc9e754d6c7e9cfebf44b5dd4bc8350d5e695f",
+      "bytes": 4138,
+      "transformation": "Documented the dependency update and linked the original lock."
     },
     {
       "path": "pinned-toolchain/environment-inventory.json",

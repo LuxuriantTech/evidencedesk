@@ -114,10 +114,11 @@
     {
       "path": "config/uv.lock",
       "source_sha256": "66e5f55726aa07b667cdf8911c95b836eb70c003cca4ef1c9b146370ee4c3372",
-      "published_sha256": "66e5f55726aa07b667cdf8911c95b836eb70c003cca4ef1c9b146370ee4c3372",
-      "identical_to_source": true,
+      "published_sha256": "3e1937ed334fa76de867de1375eef9c6ce45c15325ca061037d2c8b03e436f6e",
+      "identical_to_source": false,
       "redacted": false,
-      "redaction_categories": []
+      "redaction_categories": [],
+      "derivation": "Dependency security update. Original lock at 9e2dd550237f5caedc3c25e80fb7cb460910c846:uv.lock."
     },
     {
       "path": "grader/runner.py",
@@ -186,10 +187,10 @@
     {
       "path": "REPRODUCIBILITY.md",
       "source_sha256": null,
-      "published_sha256": "11810498ea27e090c1ab2f6a6faf337575bfc8cfbf3b46654a2e7a65b923a928",
+      "published_sha256": "54bc5496e794bf4ed8046100ba570701aa8a4a57cd30121b76ac0e26bf3c70bb",
       "identical_to_source": false,
       "redacted": false,
-      "derivation": "Generated summary from frozen rules and raw results"
+      "derivation": "Documented the dependency update and linked the original lock."
     },
     {
       "path": "README.md",
