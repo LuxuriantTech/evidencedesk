@@ -230,9 +230,9 @@
       "source": "output/portfolio-product-20261023/e2-public-comparison-123535b/config/uv.lock",
       "destination": "E2/config/uv.lock",
       "source_sha256": "66e5f55726aa07b667cdf8911c95b836eb70c003cca4ef1c9b146370ee4c3372",
-      "copy_sha256": "66e5f55726aa07b667cdf8911c95b836eb70c003cca4ef1c9b146370ee4c3372",
-      "bytes": 516100,
-      "transformation": "byte-identical"
+      "copy_sha256": "3e1937ed334fa76de867de1375eef9c6ce45c15325ca061037d2c8b03e436f6e",
+      "bytes": 524113,
+      "transformation": "Dependency security update. Original lock at 9e2dd550237f5caedc3c25e80fb7cb460910c846:uv.lock."
     },
     {
       "source": "output/portfolio-product-20261023/e2-public-comparison-123535b/datasets/corpus_manifest.json",
@@ -326,9 +326,9 @@
       "source": "output/portfolio-product-20261023/e2-public-comparison-123535b/PUBLIC_SHA256SUMS.json",
       "destination": "E2/PUBLIC_SHA256SUMS.json",
       "source_sha256": "61bcf76f51efeb6d5908508c671537f35a95eb71395adea418738a5f1d06a30a",
-      "copy_sha256": "61bcf76f51efeb6d5908508c671537f35a95eb71395adea418738a5f1d06a30a",
-      "bytes": 8702,
-      "transformation": "byte-identical"
+      "copy_sha256": "b382aac2c3bf0d332846814e19f27087badbc56d566cfddf124505d95583573b",
+      "bytes": 8833,
+      "transformation": "Updated published hashes for the new lock and reproduction note."
     },
     {
       "source": "output/portfolio-product-20261023/e2-public-comparison-123535b/README.md",
@@ -342,9 +342,9 @@
       "source": "output/portfolio-product-20261023/e2-public-comparison-123535b/REPRODUCIBILITY.md",
       "destination": "E2/REPRODUCIBILITY.md",
       "source_sha256": "11810498ea27e090c1ab2f6a6faf337575bfc8cfbf3b46654a2e7a65b923a928",
-      "copy_sha256": "11810498ea27e090c1ab2f6a6faf337575bfc8cfbf3b46654a2e7a65b923a928",
-      "bytes": 1733,
-      "transformation": "byte-identical"
+      "copy_sha256": "54bc5496e794bf4ed8046100ba570701aa8a4a57cd30121b76ac0e26bf3c70bb",
+      "bytes": 2217,
+      "transformation": "Documented the dependency update and linked the original lock."
     },
     {
       "source": "output/portfolio-product-20261023/evaluation-independent-v3/e3/PROTOCOL.md",
@@ -582,9 +582,9 @@
       "source": "output/portfolio-product-20261023/e2-public-comparison-123535b/config/uv.lock",
       "destination": "E3/shared-toolchain/config/uv.lock",
       "source_sha256": "66e5f55726aa07b667cdf8911c95b836eb70c003cca4ef1c9b146370ee4c3372",
-      "copy_sha256": "66e5f55726aa07b667cdf8911c95b836eb70c003cca4ef1c9b146370ee4c3372",
-      "bytes": 516100,
-      "transformation": "byte-identical"
+      "copy_sha256": "3e1937ed334fa76de867de1375eef9c6ce45c15325ca061037d2c8b03e436f6e",
+      "bytes": 524113,
+      "transformation": "Dependency security update. Original lock at 9e2dd550237f5caedc3c25e80fb7cb460910c846:uv.lock."
     },
     {
       "source": "output/portfolio-product-20261023/evaluation-independent-v3/provenance/first-baseline-stdout-transcription_NOT_RAW.txt",
@@ -662,9 +662,9 @@
       "source": "Generated from verified staged inventory and source reports",
       "destination": "E3/README.md",
       "source_sha256": null,
-      "copy_sha256": "cc4b12aa0fc7cc93b686de70bb82cbed85780521e139bb9871b6e42eda0ce41f",
-      "bytes": 2396,
-      "transformation": "new index document; local links point to included files"
+      "copy_sha256": "5e95a7ac50d53d3454ef8e3362e1b45aaa8176ec3b0023dd07b2a544147b350f",
+      "bytes": 2849,
+      "transformation": "Documented the dependency update and linked the original lock."
     }
   ]
 }
