@@ -240,13 +240,77 @@ function EvaluationCard({ run }: { run: EvaluationRun }) {
   );
 }
 
+function SourcePassages({ selectedDocument, token, citation }: {
+  selectedDocument?: Document;
+  token: string;
+  citation: Citation | null;
+}) {
+  const [chunks, setChunks] = useState<Chunk[]>([]);
+  const [failure, setFailure] = useState("");
+  const readyId = selectedDocument?.status === "completed" ? selectedDocument.id : null;
+
+  useEffect(() => {
+    if (!readyId) return;
+    let active = true;
+    api.content(readyId, token)
+      .then((items) => { if (active) setChunks(items); })
+      .catch((caught) => { if (active) setFailure(apiMessage(caught)); });
+    return () => { active = false; };
+  }, [readyId, token]);
+
+  useEffect(() => {
+    if (citation?.document_id === readyId && chunks.some((chunk) => chunk.id === citation.chunk_id)) {
+      document.getElementById(`chunk-${citation.chunk_id}`)?.focus();
+    }
+  }, [citation, chunks, readyId]);
+
+  return (
+    <section className="panel source-panel" aria-live="polite">
+      <div className="panel-heading">
+        <h2>Passages source</h2>
+        <span>{selectedDocument?.filename ?? "Aucun document"}</span>
+      </div>
+      <div className="source-scroll" tabIndex={0} aria-label="Passages du document">
+        {failure ? <p role="alert" className="warning">{failure}</p> : chunks.length ? (
+          chunks.map((chunk) => (
+            <article
+              id={`chunk-${chunk.id}`}
+              tabIndex={-1}
+              className="document-page"
+              key={chunk.id}
+            >
+              <p className="page-label">
+                Page {chunk.page}
+                {chunk.section ? ` · ${chunk.section}` : ""}
+              </p>
+              <p>{chunk.text}</p>
+            </article>
+          ))
+        ) : (
+          <p className="empty-state">
+            {selectedDocument?.status === "completed"
+              ? "Aucun passage disponible."
+              : "Le contenu apparaîtra après traitement."}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function App() {
   const [session, setSession] = useState<TokenResponse | null>(null);
+  if (!session) return <Login onLogin={setSession} />;
+  return <Workspace session={session} onLogout={() => setSession(null)} />;
+}
+
+// Unmount all account-specific state on logout, including pending requests.
+function Workspace({ session, onLogout }: { session: TokenResponse; onLogout: () => void }) {
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [selected, setSelected] = useState<Dossier | null>(null);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
-  const [chunks, setChunks] = useState<Chunk[]>([]);
+  const [source, setSource] = useState<{ citation?: Citation; revision: number }>({ revision: 0 });
   const [extractions, setExtractions] = useState<Extraction[]>([]);
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [evaluations, setEvaluations] = useState<EvaluationRun[]>([]);
@@ -256,7 +320,7 @@ export function App() {
   const [syntheticConfirmed, setSyntheticConfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const token = session?.access_token;
+  const token = session.access_token;
 
   const loadDocuments = useCallback(
     async (dossierId: string, activeToken: string) => {
@@ -305,21 +369,10 @@ export function App() {
   }, [loadDocuments, selected, token]);
 
   useEffect(() => {
-    if (!selectedDocumentId || !token) {
-      setChunks([]); // eslint-disable-line react-hooks/set-state-in-effect
-      return;
-    }
-    api
-      .content(selectedDocumentId, token)
-      .then(setChunks)
-      .catch((caught) => setError(apiMessage(caught)));
-  }, [selectedDocumentId, token]);
-
-  useEffect(() => {
-    if (!token || session?.user.role !== "admin") return;
+    if (!token || session.user.role !== "admin") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadAdminViews(token).catch((caught) => setError(apiMessage(caught)));
-  }, [loadAdminViews, session?.user.role, token]);
+  }, [loadAdminViews, session.user.role, token]);
 
   const pendingDocuments = useMemo(
     () => documents.some((item) => item.status === "queued" || item.status === "processing"),
@@ -333,15 +386,13 @@ export function App() {
         .then(async (items) => {
           if (!items.some((item) => item.status === "queued" || item.status === "processing")) {
             setExtractions(await api.extraction(selected.id, token));
-            if (session?.user.role === "admin") await loadAdminViews(token);
+            if (session.user.role === "admin") await loadAdminViews(token);
           }
         })
         .catch((caught) => setError(apiMessage(caught)));
     }, 1_000);
     return () => window.clearInterval(poll);
-  }, [loadAdminViews, loadDocuments, pendingDocuments, selected, session?.user.role, token]);
-
-  if (!session) return <Login onLogin={setSession} />;
+  }, [loadAdminViews, loadDocuments, pendingDocuments, selected, session.user.role, token]);
 
   const ask = async (event: FormEvent) => {
     event.preventDefault();
@@ -358,19 +409,13 @@ export function App() {
     }
   };
 
-  const openCitation = async (citation: Citation) => {
-    if (!token) return;
-    setSelectedDocumentId(citation.document_id);
-    try {
-      const sourceChunks = await api.content(citation.document_id, token);
-      setChunks(sourceChunks);
-      window.setTimeout(() => {
-        document.getElementById(`chunk-${citation.chunk_id}`)?.focus();
-      }, 0);
-    } catch (caught) {
-      setError(apiMessage(caught));
-    }
+  const openSource = (documentId: string, citation?: Citation) => {
+    setSelectedDocumentId(documentId);
+    // An explicit selection also retries a failed request for the same document.
+    setSource((previous) => ({ citation, revision: previous.revision + 1 }));
   };
+
+  const openCitation = (citation: Citation) => openSource(citation.document_id, citation);
 
   const upload = async (file: File) => {
     if (!selected || !token || !syntheticConfirmed) return;
@@ -409,7 +454,7 @@ export function App() {
           <a href="#audit">Audit</a>
           <a href="#evaluation">Évaluation</a>
         </nav>
-        <button className="profile" onClick={() => setSession(null)} type="button">
+        <button className="profile" onClick={onLogout} type="button">
           {session.user.username} <span>{session.user.role}</span>
         </button>
       </header>
@@ -466,7 +511,7 @@ export function App() {
                       <li key={item.id}>
                         <button
                           className={`document ${item.id === selectedDocumentId ? "selected" : ""}`}
-                          onClick={() => setSelectedDocumentId(item.id)}
+                          onClick={() => openSource(item.id)}
                           type="button"
                         >
                           <span>{item.filename}</span>
@@ -573,7 +618,7 @@ export function App() {
                       {answer.citations.map((citation) => (
                         <CitationButton
                           citation={citation}
-                          onOpen={(item) => void openCitation(item)}
+                          onOpen={openCitation}
                           key={`${citation.chunk_id}-${citation.excerpt}`}
                         />
                       ))}
@@ -587,36 +632,12 @@ export function App() {
                 )}
               </section>
 
-              <section className="panel source-panel" aria-live="polite">
-                <div className="panel-heading">
-                  <h2>Passages source</h2>
-                  <span>{selectedDocument?.filename ?? "Aucun document"}</span>
-                </div>
-                <div className="source-scroll" tabIndex={0} aria-label="Passages du document">
-                  {chunks.length ? (
-                    chunks.map((chunk) => (
-                      <article
-                        id={`chunk-${chunk.id}`}
-                        tabIndex={-1}
-                        className="document-page"
-                        key={chunk.id}
-                      >
-                        <p className="page-label">
-                          Page {chunk.page}
-                          {chunk.section ? ` · ${chunk.section}` : ""}
-                        </p>
-                        <p>{chunk.text}</p>
-                      </article>
-                    ))
-                  ) : (
-                    <p className="empty-state">
-                      {selectedDocument?.status === "completed"
-                        ? "Aucun passage disponible."
-                        : "Le contenu apparaîtra après traitement."}
-                    </p>
-                  )}
-                </div>
-              </section>
+              <SourcePassages
+                key={`${selectedDocumentId}:${selectedDocument?.status}:${source.revision}`}
+                selectedDocument={selectedDocument}
+                token={token}
+                citation={source.citation ?? null}
+              />
             </div>
 
             <section id="extraction" className="panel extraction">
@@ -643,7 +664,7 @@ export function App() {
                                   {rawField.citations.map((citation) => (
                                     <CitationButton
                                       citation={citation}
-                                      onOpen={(source) => void openCitation(source)}
+                                      onOpen={openCitation}
                                       key={`${fieldName}-${citation.chunk_id}-${citation.excerpt}`}
                                     />
                                   ))}

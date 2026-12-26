@@ -1107,6 +1107,36 @@ def _abstained(
     )
 
 
+def _contains_value(excerpt: str, value: str) -> bool:
+    # Preserve non-Latin letters. ASCII folding used for search can erase a
+    # whole answer, turning a missing value into an empty substring match.
+    def normalize(text: str) -> str:
+        return unicodedata.normalize("NFC", text.casefold())
+
+    needle = normalize(value).strip()
+    if not needle:
+        return False
+    start = r"(?<!\w)" if needle[0].isalnum() else ""
+    end = r"(?!\w)" if needle[-1].isalnum() else ""
+    if needle[0].isdecimal():
+        start += r"(?<!\d[.,:\u00a0\u202f ])"
+    if needle[-1].isdecimal():
+        end += r"(?![.,:\u00a0\u202f ]\d)(?!\s*[%‰])"
+    normalized = normalize(excerpt)
+    for match in re.finditer(start + re.escape(needle) + end, normalized):
+        if needle[0].isdecimal():
+            previous = match.start() - 1
+            while previous >= 0 and normalized[previous].isspace():
+                previous -= 1
+            if previous >= 0 and normalized[previous] in "+-\u2212":
+                continue
+        if match.end() == len(normalized) or not unicodedata.category(
+            normalized[match.end()]
+        ).startswith("M"):
+            return True
+    return False
+
+
 def validate_grounded_answer(answer: GroundedAnswer, ranked: list[RankedChunk]) -> None:
     if not math.isfinite(answer.confidence) or not 0.0 <= answer.confidence <= 1.0:
         raise GroundingValidationError("confidence must be finite and between zero and one")
@@ -1162,8 +1192,7 @@ def validate_grounded_answer(answer: GroundedAnswer, ranked: list[RankedChunk]) 
     matching = [
         chunk
         for chunk in by_id.values()
-        if chunk.document_id == answer.supporting_document
-        and chunk.page == answer.supporting_page
+        if chunk.document_id == answer.supporting_document and chunk.page == answer.supporting_page
     ]
     if not matching:
         if not any(chunk.document_id == answer.supporting_document for chunk in by_id.values()):
@@ -1180,29 +1209,24 @@ def validate_grounded_answer(answer: GroundedAnswer, ranked: list[RankedChunk]) 
         raise GroundingValidationError(
             "untrusted document instruction cannot cross evidence boundary"
         )
-    if answer.status == "answered" and _fold(answer.answer) not in _fold(
-        answer.supporting_excerpt
+    if not answer.supporting_excerpt.strip():
+        raise GroundingValidationError("supporting excerpt is blank")
+    if answer.status == "answered" and not _contains_value(
+        answer.supporting_excerpt, answer.answer
     ):
         boolean_supported = (
-            answer.answer.startswith("Yes. ")
-            and answer.answer[5:] == answer.supporting_excerpt
-        ) or (
-            answer.answer.startswith("No. ")
-            and answer.answer[4:] == answer.supporting_excerpt
-        )
+            answer.answer.startswith("Yes. ") and answer.answer[5:] == answer.supporting_excerpt
+        ) or (answer.answer.startswith("No. ") and answer.answer[4:] == answer.supporting_excerpt)
         if not boolean_supported:
             raise GroundingValidationError("answer is not supported by the cited excerpt")
-    folded_excerpt = _fold(answer.supporting_excerpt)
+    excerpt = answer.supporting_excerpt
     for field, value in answer.extracted_fields.items():
         if not field or not isinstance(field, str):
             raise GroundingValidationError("extracted field name is invalid")
         values = (value,) if isinstance(value, str) else value
         if not isinstance(values, tuple) or not values:
             raise GroundingValidationError(f"extracted field {field} has an invalid value")
-        if any(
-            not isinstance(item, str) or not item or _fold(item) not in folded_excerpt
-            for item in values
-        ):
+        if any(not isinstance(item, str) or not _contains_value(excerpt, item) for item in values):
             raise GroundingValidationError(
                 f"extracted field {field} is not supported by the cited excerpt"
             )
@@ -1218,6 +1242,7 @@ def validate_grounded_answer(answer: GroundedAnswer, ranked: list[RankedChunk]) 
             or citation.document_id != chunk.document_id
             or citation.page != chunk.page
             or citation.document_name != chunk.document_name
+            or not citation.excerpt.strip()
             or citation.excerpt not in chunk.text
         ):
             raise GroundingValidationError("citation excerpt is not grounded")

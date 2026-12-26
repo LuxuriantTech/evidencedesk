@@ -27,9 +27,7 @@ from evidencedesk_worker.jobs import (
 )
 from sqlalchemy import func, select, text
 
-DATABASE_URL = (
-    "postgresql+asyncpg://evidencedesk:evidencedesk-local-only@127.0.0.1:55432/evidencedesk"
-)
+from scripts.disposable_services import database_url, redis_url, require_disposable_database
 
 
 class FailsOnceStorage(LocalDocumentStorage):
@@ -85,14 +83,15 @@ async def _prepare(
     tmp_path: Path, *, storage_type: type[LocalDocumentStorage] = LocalDocumentStorage
 ) -> tuple[WorkerContext, UUID, UUID]:
     settings = Settings(
-        database_url=DATABASE_URL,
-        redis_url="redis://127.0.0.1:56379/0",
+        database_url=database_url(),
+        redis_url=redis_url(),
         storage_root=tmp_path,
         jwt_secret="worker-test-secret-at-least-32-characters",
         demo_admin_password="not-used-admin",
         demo_analyst_password="not-used-analyst",
         demo_reader_password="not-used-reader",
     )
+    require_disposable_database(settings.database_url)
     engine = build_engine(settings)
     factory = build_session_factory(engine)
     async with engine.begin() as connection:

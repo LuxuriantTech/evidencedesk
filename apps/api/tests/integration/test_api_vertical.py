@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import secrets
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any, cast
@@ -33,9 +34,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.testclient import TestClient
 
-DATABASE_URL = (
-    "postgresql+asyncpg://evidencedesk:evidencedesk-local-only@127.0.0.1:55432/evidencedesk"
-)
+from scripts.disposable_services import database_url, redis_url, require_disposable_database
 
 
 class RecordingQueue(TaskQueue):
@@ -65,6 +64,7 @@ class UnavailableQueue(RecordingQueue):
 
 
 async def _reset_and_seed(settings: Settings) -> None:
+    require_disposable_database(settings.database_url)
     engine = create_async_engine(settings.database_url)
     async with engine.begin() as connection:
         await connection.execute(
@@ -80,10 +80,10 @@ async def _reset_and_seed(settings: Settings) -> None:
 @pytest.fixture
 def api(tmp_path: Path) -> Generator[tuple[TestClient, RecordingQueue, Settings], None, None]:
     settings = Settings(
-        database_url=DATABASE_URL,
-        redis_url="redis://127.0.0.1:56379/0",
+        database_url=database_url(),
+        redis_url=redis_url(),
         storage_root=tmp_path,
-        jwt_secret="integration-secret-at-least-32-characters",
+        jwt_secret=secrets.token_urlsafe(32),
         public_demo_mode=False,
         answer_mode="extractive-local-hash",
         demo_admin_password="EvidenceDemo-Admin-2026!",
@@ -109,10 +109,10 @@ def _headers(token: str) -> dict[str, str]:
 @pytest.mark.integration
 def test_reseeding_refreshes_configured_demo_password(tmp_path: Path) -> None:
     initial = Settings(
-        database_url=DATABASE_URL,
-        redis_url="redis://127.0.0.1:56379/0",
+        database_url=database_url(),
+        redis_url=redis_url(),
         storage_root=tmp_path,
-        jwt_secret="integration-secret-at-least-32-characters",
+        jwt_secret=secrets.token_urlsafe(32),
         demo_admin_password="InitialDemo-Admin-2026!",
         demo_analyst_password="InitialDemo-Analyst-2026!",
         demo_reader_password="InitialDemo-Reader-2026!",
@@ -143,10 +143,10 @@ def test_reseeding_refreshes_configured_demo_password(tmp_path: Path) -> None:
 @pytest.mark.integration
 def test_public_demo_seed_deactivates_existing_admin_account(tmp_path: Path) -> None:
     enabled = Settings(
-        database_url=DATABASE_URL,
-        redis_url="redis://127.0.0.1:56379/0",
+        database_url=database_url(),
+        redis_url=redis_url(),
         storage_root=tmp_path,
-        jwt_secret="integration-secret-at-least-32-characters",
+        jwt_secret=secrets.token_urlsafe(32),
         public_demo_mode=True,
         demo_admin_enabled=True,
         demo_admin_password="EvidenceDemo-Admin-2026!",
@@ -389,10 +389,10 @@ def test_public_demo_rejects_unattested_upload(
         encoding="utf-8",
     )
     settings = Settings(
-        database_url=DATABASE_URL,
-        redis_url="redis://127.0.0.1:56379/0",
+        database_url=database_url(),
+        redis_url=redis_url(),
         storage_root=tmp_path / "storage",
-        jwt_secret="integration-secret-at-least-32-characters",
+        jwt_secret=secrets.token_urlsafe(32),
         public_demo_mode=True,
         answer_mode="extractive-local-hash",
         public_demo_allowlist=allowlist,
@@ -546,10 +546,10 @@ def test_grounded_api_provider_abstains_on_negation_and_cites_explicit_absence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = Settings(
-        database_url=DATABASE_URL,
-        redis_url="redis://127.0.0.1:56379/0",
+        database_url=database_url(),
+        redis_url=redis_url(),
         storage_root=tmp_path,
-        jwt_secret="integration-secret-at-least-32-characters",
+        jwt_secret=secrets.token_urlsafe(32),
         public_demo_mode=False,
         answer_mode="grounded-local-v3",
         demo_admin_password="EvidenceDemo-Admin-2026!",
@@ -715,10 +715,10 @@ def test_authentication_and_missing_resources_fail_closed(
 @pytest.mark.integration
 def test_unavailable_queue_fails_readiness_and_marks_upload_failed(tmp_path: Path) -> None:
     settings = Settings(
-        database_url=DATABASE_URL,
-        redis_url="redis://127.0.0.1:56379/0",
+        database_url=database_url(),
+        redis_url=redis_url(),
         storage_root=tmp_path,
-        jwt_secret="integration-secret-at-least-32-characters",
+        jwt_secret=secrets.token_urlsafe(32),
         public_demo_mode=False,
         answer_mode="extractive-local-hash",
         demo_admin_password="EvidenceDemo-Admin-2026!",
