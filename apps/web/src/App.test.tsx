@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { App } from "./App";
@@ -316,5 +316,109 @@ describe("EvidenceDesk REST flow", () => {
     expect(screen.getByText("Extrait utilisé : Le suivi confirme l'événement, sans date définitive.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /source accord.pdf, page 2/i })).toBeInTheDocument();
     fetchMock.mockRestore();
+  });
+});
+
+describe("source isolation", () => {
+  const dossier = { id: "d", name: "Dossier test", is_synthetic: true };
+  const doc = (id: string, status = "completed") => ({ id, filename: id + ".txt", status });
+  const chunks = (id: string) => [{ id, page: 1, text: "Passage " + id }];
+  const login = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByLabelText("Identifiant"), "reader");
+    await user.type(screen.getByLabelText("Mot de passe"), "x");
+    await user.click(screen.getByRole("button", { name: "Se connecter" }));
+  };
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("discards the previous workspace while the next account loads", async () => {
+    const user = userEvent.setup();
+    let sessions = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/token")) return json({
+        access_token: String(++sessions), user: { username: "reader", role: "reader" },
+      });
+      if (url.endsWith("/dossiers")) return sessions === 1 ? json([dossier]) : new Promise<Response>(() => {});
+      if (url.endsWith("/documents")) return json([doc("a")]);
+      if (url.endsWith("/content")) return json(chunks("a"));
+      return json([]);
+    });
+    render(<App />);
+    await login(user);
+    await screen.findByText("Passage a");
+    await user.click(screen.getByRole("button", { name: /reader/ }));
+    await login(user);
+    expect(screen.queryByText("Dossier test")).not.toBeInTheDocument();
+    expect(screen.queryByText("Passage a")).not.toBeInTheDocument();
+  });
+
+  it("ignores a late response from a previously selected document", async () => {
+    const user = userEvent.setup();
+    let finish!: (response: Response) => void;
+    const earlier = new Promise<Response>((resolve) => { finish = resolve; });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/token")) return json({ access_token: "t", user: { role: "reader" } });
+      if (url.endsWith("/dossiers")) return json([dossier]);
+      if (url.endsWith("/documents")) return json([doc("a"), doc("b")]);
+      if (url.endsWith("/a/content")) return earlier;
+      if (url.endsWith("/b/content")) return json(chunks("b"));
+      return json([]);
+    });
+    render(<App />);
+    await login(user);
+    await user.click(await screen.findByRole("button", { name: /b\.txt/ }));
+    await screen.findByText("Passage b");
+    await act(async () => finish(json(chunks("a"))));
+    expect(screen.queryByText("Passage a")).not.toBeInTheDocument();
+    expect(screen.getByText("Passage b")).toBeInTheDocument();
+  });
+
+  it("retries a failed source request when the current citation is opened", async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/token")) return json({ access_token: "t", user: { role: "reader" } });
+      if (url.endsWith("/dossiers")) return json([dossier]);
+      if (url.endsWith("/documents")) return json([doc("a")]);
+      if (url.endsWith("/extraction")) return json([{
+        document_id: "a", document_name: "a.txt",
+        payload: { effective_date: { value: "2026-01-15", citations: [
+          { document_id: "a", document_name: "a.txt", page: 1, chunk_id: "a" },
+        ] } },
+      }]);
+      if (url.endsWith("/a/content")) {
+        return ++attempts === 1 ? new Response(null, { status: 503 }) : json(chunks("a"));
+      }
+      throw new Error(url);
+    });
+    render(<App />);
+    await login(user);
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: /Voir la source a.txt/ }));
+    await screen.findByText("Passage a");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(document.getElementById("chunk-a")).toHaveFocus();
+    expect(attempts).toBe(2);
+  });
+
+  it("loads the selected source once processing finishes", async () => {
+    const user = userEvent.setup();
+    let processed = false;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/token")) return json({ access_token: "t", user: { role: "reader" } });
+      if (url.endsWith("/dossiers")) return json([dossier]);
+      if (url.endsWith("/documents")) return json([doc("a", processed ? "completed" : "queued")]);
+      if (url.endsWith("/a/content")) return json(processed ? chunks("a") : []);
+      return json([]);
+    });
+    render(<App />);
+    await login(user);
+    await screen.findByText("En attente");
+    processed = true;
+    await screen.findByText("Terminé", {}, { timeout: 2500 });
+    expect(await screen.findByText("Passage a")).toBeInTheDocument();
   });
 });

@@ -16,9 +16,7 @@ from evidencedesk_api.seed_cli import (
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-DATABASE_URL = (
-    "postgresql+asyncpg://evidencedesk:evidencedesk-local-only@127.0.0.1:55432/evidencedesk"
-)
+from scripts.disposable_services import database_url, require_disposable_database
 
 
 def test_demo_seed_imports_measured_evaluation_artifacts_idempotently(tmp_path: Path) -> None:
@@ -210,12 +208,13 @@ def test_v7_summary_is_seedable_and_preserves_the_raw_artifact_digest() -> None:
 
 def build_engine_from_url() -> AsyncEngine:
     settings = Settings(
-        database_url=DATABASE_URL,
+        database_url=database_url(),
         jwt_secret="seed-test-secret-at-least-32-characters",
         demo_admin_password="not-used-admin",
         demo_analyst_password="not-used-analyst",
         demo_reader_password="not-used-reader",
     )
+    require_disposable_database(settings.database_url)
     return build_engine(settings)
 
 

@@ -1178,3 +1178,87 @@ def test_grounding_validator_requires_supporting_chunk_and_consistent_citation_m
             replace(valid, extracted_fields={"effective_date": "9 May 2099"}),
             ranked,
         )
+
+
+@pytest.mark.parametrize("fragment", ["4 April 2028", "17", "  ", "東京", "42", "58", "09"])
+def test_grounding_requires_complete_values_in_answer_and_fields(fragment: str) -> None:
+    text = "Delivery on 14 April 2028, order 317. Price 42.58 at 09:00."
+    ranked = [_ranked("order", text)]
+    valid = GroundedAnswer(
+        status="answered",
+        answerable=True,
+        answer="14 April 2028",
+        confidence=0.8,
+        supporting_document="dossier-a",
+        supporting_page=1,
+        supporting_excerpt=text,
+        supporting_chunk_ids=("order",),
+        ambiguity_reason=None,
+        extracted_fields={},
+    )
+    validate_grounded_answer(valid, ranked)
+    for invalid in (
+        replace(valid, answer=fragment),
+        replace(valid, extracted_fields={"delivery": fragment}),
+    ):
+        with pytest.raises(GroundingValidationError):
+            validate_grounded_answer(invalid, ranked)
+
+
+def test_grounding_preserves_non_latin_evidence_and_rejects_empty_citations() -> None:
+    text = "Destination 東京. Départ confirmé."
+    ranked = [_ranked("order", text)]
+    valid = GroundedAnswer(
+        status="answered",
+        answerable=True,
+        answer="東京",
+        confidence=0.8,
+        supporting_document="dossier-a",
+        supporting_page=1,
+        supporting_excerpt=text,
+        supporting_chunk_ids=("order",),
+        ambiguity_reason=None,
+        extracted_fields={"etat": "de\u0301part"},
+    )
+    validate_grounded_answer(valid, ranked)
+    citation = Citation("order", "dossier-a", "operations-note.md", 1, None, "")
+    with pytest.raises(GroundingValidationError):
+        validate_grounded_answer(replace(valid, citations=(citation,)), ranked)
+
+
+@pytest.mark.parametrize(
+    ("text", "wrong", "right"),
+    [
+        ("Loss -42 EUR.", "42", "-42"),
+        ("Gain +42 EUR.", "42", "+42"),
+        ("Écart \u221242 EUR.", "42", "\u221242"),
+        ("Destination ガ.", "カ", "ガ"),
+        ("Rate 0.25%.", "25", "0.25%"),
+        ("Loss - 42 EUR.", "42", "- 42"),
+        ("Taux 42 %.", "42", "42 %"),
+        ("Rate 42%.", "42", "42%"),
+        ("Poids 42kg.", "42", "42kg"),
+        ("Total 1\u202f250 EUR.", "250", "1\u202f250"),
+    ],
+)
+def test_grounding_preserves_signed_values_and_marks(text: str, wrong: str, right: str) -> None:
+    ranked = [_ranked("order", text)]
+    valid = GroundedAnswer(
+        status="answered",
+        answerable=True,
+        answer=right,
+        confidence=0.8,
+        supporting_document="dossier-a",
+        supporting_page=1,
+        supporting_excerpt=text,
+        supporting_chunk_ids=("order",),
+        ambiguity_reason=None,
+        extracted_fields={"value": right},
+    )
+    validate_grounded_answer(valid, ranked)
+    for invalid in (
+        replace(valid, answer=wrong),
+        replace(valid, extracted_fields={"value": wrong}),
+    ):
+        with pytest.raises(GroundingValidationError):
+            validate_grounded_answer(invalid, ranked)

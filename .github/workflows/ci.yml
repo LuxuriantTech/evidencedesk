@@ -16,13 +16,13 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
         env:
-          POSTGRES_DB: evidencedesk
+          POSTGRES_DB: ed_test
           POSTGRES_USER: evidencedesk
           POSTGRES_PASSWORD: evidencedesk-local-only
         ports:
           - 55432:5432
         options: >-
-          --health-cmd "pg_isready -U evidencedesk -d evidencedesk"
+          --health-cmd "pg_isready -U evidencedesk -d ed_test"
           --health-interval 5s --health-timeout 5s --health-retries 20
       redis:
         image: redis:7.4-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
@@ -32,8 +32,10 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      DATABASE_URL: postgresql+asyncpg://evidencedesk:evidencedesk-local-only@127.0.0.1:55432/evidencedesk
-      REDIS_URL: redis://127.0.0.1:56379/0
+      DATABASE_URL: postgresql+asyncpg://evidencedesk:evidencedesk-local-only@127.0.0.1:55432/ed_test
+      REDIS_URL: redis://127.0.0.1:56379/15
+      ED_TEST_PG_PORT: "55432"
+      ED_TEST_REDIS_PORT: "56379"
       STORAGE_ROOT: /tmp/evidencedesk-storage
       JWT_SECRET: ci-only-jwt-secret-at-least-32-characters-long
       DEMO_ADMIN_PASSWORD: EvidenceDemo-Admin-2026!

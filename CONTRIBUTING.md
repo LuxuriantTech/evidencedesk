@@ -10,7 +10,7 @@ Python 3.12 avec `uv`, Node.js 24 et Docker Compose sont utilisés par les contr
 uv sync --all-groups
 uv run ruff check apps/api apps/worker evals scripts
 uv run mypy
-uv run pytest
+bash scripts/test_local.sh -q
 cd apps/web && npm ci && npm run lint && npm run typecheck && npm run test && npm run build
 ```
 

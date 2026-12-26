@@ -197,15 +197,17 @@ présenté comme validé. Détails et diagnostics :
 
 ## Développement et tests
 
-Backend :
+Les tests de l’API et du worker vident des tables. Utilisez Bash, uv et Docker avec
+un socket Unix local. Le script démarre PostgreSQL et Redis sur des ports temporaires,
+applique les migrations à la base jetable `ed_test` et supprime ses deux conteneurs en
+sortie. La première exécution peut télécharger les images.
 
 ```bash
 uv sync --frozen --all-groups
-uv run alembic upgrade head
+bash scripts/test_local.sh -q
 uv run ruff check apps/api apps/worker evals scripts
 uv run mypy
 uv run python scripts/check_supply_chain_refs.py
-uv run pytest --cov --cov-report=term-missing --cov-report=json:artifacts/coverage.json
 uv run pip-audit --strict
 trivy image --scanners vuln --severity CRITICAL,HIGH evidencedesk-api:local
 trivy image --scanners vuln --severity CRITICAL,HIGH evidencedesk-web
@@ -213,12 +215,9 @@ trivy image --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-cod
   evidencedesk-api:local
 ```
 
-Les tests d'intégration utilisent la base PostgreSQL locale comme base de test et en réinitialisent
-les tables. Avant le parcours Playwright réel, reconstruire donc uniquement les volumes
-EvidenceDesk synthétiques :
+Pour le parcours Playwright avec l’application complète, démarrez la pile de démonstration.
 
 ```bash
-docker compose down --volumes
 docker compose up --build --wait --wait-timeout 600
 ```
 
